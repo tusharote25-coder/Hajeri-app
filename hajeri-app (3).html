@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="हजेरी ॲप">
+    <title>हजेरी ॲप - Attendance App</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Noto Sans Devanagari & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Dynamic Manifest Script for PWA feel -->
+    <script>
+        const manifest = {
+            "name": "हजेरी ॲप (Attendance App)",
+            "short_name": "हजेरी ॲप",
+            "start_url": ".",
+            "display": "standalone",
+            "background_color": "#f8fafc",
+            "theme_color": "#4f46e5",
+            "description": "विद्यार्थी आणि कर्मचाऱ्यांची दैनंदिन हजेरी घेण्यासाठी सोपे ॲप",
+            "icons": [
+                {
+                    "src": "https://placehold.co/192x192/4f46e5/ffffff?text=हजेरी",
+                    "sizes": "192x192",
+                    "type": "image/png"
+                },
+                {
+                    "src": "https://placehold.co/512x512/4f46e5/ffffff?text=हजेरी",
+                    "sizes": "512x512",
+                    "type": "image/png"
+                }
+            ]
+        };
+        const stringManifest = JSON.stringify(manifest);
+        const blob = new Blob([stringManifest], {type: 'application/json'});
+        const manifestURL = URL.createObjectURL(blob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestURL;
+        document.head.appendChild(link);
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f1f5f9;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .tab-content {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes scanSweep {
+            0% { transform: translateY(-38px); opacity: 0.2; }
+            50% { opacity: 1; }
+            100% { transform: translateY(38px); opacity: 0.2; }
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.94); opacity: 0.7; }
+            70% { transform: scale(1.16); opacity: 0; }
+            100% { transform: scale(1.16); opacity: 0; }
+        }
+        .scan-line {
+            animation: scanSweep 1.35s ease-in-out infinite;
+        }
+        .pulse-ring {
+            animation: pulseRing 1.5s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased select-none pb-24">
+
+    <!-- App Container -->
+    <div class="max-w-lg mx-auto min-h-screen bg-slate-50 shadow-xl relative flex flex-col">
+
+        <!-- Top App Bar -->
+        <header class="bg-indigo-600 text-white px-4 py-3.5 sticky top-0 z-30 shadow-md flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+                    <i class="fa-solid fa-clipboard-user text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold leading-tight tracking-wide" id="headerTitle">हजेरी ॲप</h1>
+                    <p class="text-xs text-indigo-100 font-medium" id="headerSubtitle">Attendance Manager</p>
+                </div>
+            </div>
+            <button onclick="openInstallModal()" class="bg-white/15 hover:bg-white/25 active:scale-95 transition px-3 py-1.5 rounded-full text-xs font-semibold flex items-center space-x-1.5 border border-white/20">
+                <i class="fa-solid fa-mobile-screen-button"></i>
+                <span>ॲप सेव्ह करा</span>
+            </button>
+        </header>
+
+        <!-- Toast Notification -->
+        <div id="toast" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 hidden transition-all duration-300 w-11/12 max-w-sm">
+            <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center space-x-3 border border-slate-700">
+                <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+                <span id="toastMessage" class="text-sm font-medium">संदेश</span>
+            </div>
+        </div>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="flex-1 p-4 overflow-y-auto">
+
+            <!-- ================= TAB 1: TAKE ATTENDANCE (हजेरी घ्या) ================= -->
+            <section id="tab-attendance" class="tab-content space-y-4">
+
+                <!-- Date & Quick Actions Card -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="attendanceDate" class="text-sm font-semibold text-slate-600 flex items-center gap-1.5">
+                            <i class="fa-regular fa-calendar text-indigo-600"></i> दिनांक (Date):
+                        </label>
+                        <input type="date" id="attendanceDate" onchange="loadAttendanceForDate()"
+                            class="bg-slate-100 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <!-- Mode Switcher: Fingerprint In/Out vs Manual -->
+                    <div class="bg-slate-100 p-1 rounded-2xl grid grid-cols-2 gap-1 border border-slate-200/70">
+                        <button type="button" onclick="setAttendanceMode('fingerprint')" id="modeBtnFingerprint"
+                            class="py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-indigo-600 text-white shadow-xs">
+                            <i class="fa-solid fa-fingerprint text-sm"></i> फिंगरप्रिंट इन / आऊट
+                        </button>
+                        <button type="button" onclick="setAttendanceMode('manual')" id="modeBtnManual"
+                            class="py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-indigo-700">
+                            <i class="fa-solid fa-list-check text-sm"></i> मॅन्युअल हजेरी
+                        </button>
+                    </div>
+
+                    <!-- Fingerprint In/Out Console -->
+                    <div id="fingerprintConsole" class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-4 rounded-2xl space-y-3.5 shadow-inner border border-indigo-500/20">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[11px] uppercase tracking-wider text-indigo-300 font-semibold">Biometric Terminal • बायोमेट्रिक</div>
+                                <div class="text-sm font-bold text-white" id="bioDirectionLabel">सध्याचा मोड: इन (IN - आत येणे)</div>
+                            </div>
+                            <div class="bg-white/10 p-1 rounded-xl flex items-center gap-1 border border-white/15">
+                                <button type="button" onclick="setScanDirection('IN')" id="dirBtnIN"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-500 text-white shadow-xs">
+                                    <i class="fa-solid fa-right-to-bracket mr-1"></i> इन (IN)
+                                </button>
+                                <button type="button" onclick="setScanDirection('OUT')" id="dirBtnOUT"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-200 hover:bg-white/10">
+                                    <i class="fa-solid fa-right-from-bracket mr-1"></i> आऊट (OUT)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-1">
+                                <i class="fa-solid fa-id-badge absolute left-3 top-2.5 text-indigo-300 text-sm"></i>
+                                <input type="text" id="bioLookupInput" onkeydown="if(event.key==='Enter'){triggerFingerprintScan();}"
+                                    placeholder="रोल क्र. / नाव / की लिहा किंवा स्कॅन दाबा..."
+                                    class="w-full bg-white/10 border border-white/20 text-white placeholder-indigo-200/60 rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                            </div>
+                            <button type="button" onclick="triggerFingerprintScan()"
+                                class="bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-md transition flex items-center gap-1.5 shrink-0">
+                                <i class="fa-solid fa-fingerprint text-base"></i> स्कॅन करा
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-0.5 text-center">
+                            <div class="bg-emerald-500/15 border border-emerald-400/30 rounded-xl py-2 px-2.5">
+                                <div class="text-[11px] text-emerald-200 font-medium">आत आहेत / Inside (IN)</div>
+                                <div class="text-base font-extrabold text-emerald-300" id="bioInsideCount">0</div>
+                            </div>
+                            <div class="bg-sky-500/15 border border-sky-400/30 rounded-xl py-2 px-2.5">
+                                <div class="text-[11px] text-sky-200 font-medium">बाहेर गेले / Exited (OUT)</div>
+                                <div class="text-base font-extrabold text-sky-300" id="bioExitedCount">0</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live Summary Pill Bar -->
+                    <div class="grid grid-cols-4 gap-2 pt-1 text-center">
+                        <div class="bg-slate-100 rounded-xl p-2">
+                            <div class="text-xs text-slate-500 font-medium">एकूण</div>
+                            <div class="text-base font-bold text-slate-800" id="countTotal">0</div>
+                        </div>
+                        <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-100">
+                            <div class="text-xs text-emerald-700 font-medium">उपस्थित (P)</div>
+                            <div class="text-base font-bold text-emerald-600" id="countPresent">0</div>
+                        </div>
+                        <div class="bg-rose-50 rounded-xl p-2 border border-rose-100">
+                            <div class="text-xs text-rose-700 font-medium">अनुपस्थित (A)</div>
+                            <div class="text-base font-bold text-rose-600" id="countAbsent">0</div>
+                        </div>
+                        <div class="bg-amber-50 rounded-xl p-2 border border-amber-100">
+                            <div class="text-xs text-amber-700 font-medium">उशिरा (L)</div>
+                            <div class="text-base font-bold text-amber-600" id="countLate">0</div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Action Buttons -->
+                    <div class="flex gap-2 pt-1">
+                        <button onclick="markAll('P')" class="flex-1 bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-700 border border-emerald-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-check-double"></i> सर्व उपस्थित (All P)
+                        </button>
+                        <button onclick="saveAttendance()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold py-2.5 px-3 rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-floppy-disk"></i> हजेरी सेव्ह करा
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Student Attendance List -->
+                <div id="attendanceListContainer" class="space-y-2.5"></div>
+
+                <!-- Bottom Save Button -->
+                <div id="bottomSaveWrapper" class="pt-2 pb-4 hidden">
+                    <button onclick="saveAttendance()" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white font-bold py-3.5 px-4 rounded-2xl shadow-md transition flex items-center justify-center gap-2 text-base">
+                        <i class="fa-solid fa-circle-check"></i> आजची हजेरी जतन करा (Save)
+                    </button>
+                </div>
+            </section>
+
+            <!-- ================= TAB 2: STUDENTS LIST (विद्यार्थी यादी) ================= -->
+            <section id="tab-students" class="tab-content hidden space-y-4">
+
+                <!-- Add Student Form Card -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2" id="studentFormTitle">
+                        <i class="fa-solid fa-user-plus text-indigo-600"></i> नवीन विद्यार्थी जोडा
+                    </h2>
+                    <input type="hidden" id="editStudentId" value="">
+
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div class="col-span-1">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">हजेरी क्र. (Roll)*</label>
+                            <input type="text" id="studentRoll" placeholder="उदा. 101"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">पूर्ण नाव (Full Name)*</label>
+                            <input type="text" id="studentName" placeholder="उदा. आरव पाटील"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">मोबाईल क्र. (ऐच्छिक)</label>
+                            <input type="tel" id="studentMobile" placeholder="98XXXXXXXX"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">तुकडी / बॅच (Batch)</label>
+                            <input type="text" id="studentBatch" placeholder="उदा. इयत्ता १० वी - अ"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 pt-1">
+                        <button onclick="saveStudent()" id="saveStudentBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold py-2.5 px-4 rounded-xl text-sm shadow-sm transition">
+                            <i class="fa-solid fa-plus mr-1"></i> यादीत जोडा (Add)
+                        </button>
+                        <button type="button" onclick="enrollFingerprintKey()" class="bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-700 border border-emerald-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition flex items-center gap-1" title="फिंगरप्रिंट की तयार करा / जोडा">
+                            <i class="fa-solid fa-fingerprint text-sm"></i> FP की
+                        </button>
+                        <button onclick="resetStudentForm()" id="cancelEditBtn" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2.5 px-4 rounded-xl text-sm transition">
+                            रद्द करा
+                        </button>
+                    </div>
+
+                    <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-indigo-800 flex items-center gap-1.5 shrink-0">
+                            <i class="fa-solid fa-fingerprint"></i> Fingerprint ID:
+                        </span>
+                        <input type="text" id="studentFingerprintId" placeholder="स्वयंचलित किंवा कस्टम FP की (उदा. FP-101)"
+                            class="bg-white border border-indigo-200 rounded-lg px-2.5 py-1 text-xs font-mono text-slate-700 w-full focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                    </div>
+                </div>
+
+                <!-- Search & Count Header -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                        <input type="text" id="searchStudent" oninput="renderStudentList()" placeholder="नाव किंवा रोल नंबर शोधा..."
+                            class="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-2 rounded-xl whitespace-nowrap" id="totalStudentsBadge">
+                        एकूण: 0
+                    </span>
+                </div>
+
+                <!-- Students Directory List -->
+                <div id="studentsDirectoryList" class="space-y-2.5"></div>
+            </section>
+
+            <!-- ================= TAB 3: REPORTS & ANALYTICS (अहवाल) ================= -->
+            <section id="tab-reports" class="tab-content hidden space-y-4">
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-indigo-600"></i> दैनिक हजेरी अहवाल
+                        </h2>
+                        <input type="date" id="reportDate" onchange="renderReports()"
+                            class="bg-slate-100 border border-slate-300 text-slate-800 text-xs font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 space-y-2">
+                        <div class="flex justify-between items-end">
+                            <div>
+                                <span class="text-xs text-slate-500 font-medium block">उपस्थिती प्रमाण (Attendance Rate)</span>
+                                <span class="text-2xl font-extrabold text-indigo-600" id="reportPercentage">0%</span>
+                            </div>
+                            <div class="text-right text-xs space-y-0.5">
+                                <div class="text-emerald-600 font-semibold">उपस्थित (P): <span id="repPresent">0</span></div>
+                                <div class="text-rose-600 font-semibold">अनुपस्थित (A): <span id="repAbsent">0</span></div>
+                                <div class="text-amber-600 font-semibold">उशिरा (L): <span id="repLate">0</span></div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                            <div id="reportProgressBar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div id="dailyInOutLogContainer" class="space-y-2 pt-1"></div>
+
+                    <div class="grid grid-cols-2 gap-2.5 pt-1">
+                        <button onclick="copyWhatsAppReport()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold py-2.5 px-3 rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+                            <i class="fa-brands fa-whatsapp text-base"></i> WhatsApp रिपोर्ट कॉपी
+                        </button>
+                        <button onclick="exportCSV()" class="bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-semibold py-2.5 px-3 rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-file-csv text-base"></i> Excel / CSV डाउनलोड
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-slate-800">विद्यार्थ्यांनुसार एकूण हजेरी (%)</h3>
+                        <span class="text-xs text-slate-500" id="totalDaysRecorded">एकूण दिवस: 0</span>
+                    </div>
+                    <div id="studentAnalyticsList" class="space-y-2.5"></div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 4: SETTINGS (सेटिंग्ज) ================= -->
+            <section id="tab-settings" class="tab-content hidden space-y-4">
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-school text-indigo-600"></i> वर्ग / संस्थेची माहिती
+                    </h2>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">वर्ग / शाळा / ऑफिसचे नाव (रिपोर्टवर दिसेल)</label>
+                        <input type="text" id="orgNameInput" placeholder="उदा. आदर्श विद्यालय - इयत्ता १० वी"
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 pt-1">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">उशिरा मर्यादा (Late After)</label>
+                            <input type="time" id="lateThresholdInput" value="09:15"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">लवकर बाहेर वेळ (Early Out Before)</label>
+                            <input type="time" id="earlyOutThresholdInput" value="14:00"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+                    <button onclick="saveSettings()" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition">
+                        सेटिंग्ज सेव्ह करा
+                    </button>
+                </div>
+
+                <div class="bg-gradient-to-br from-indigo-600 to-violet-700 text-white p-4 rounded-2xl shadow-md space-y-2.5">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-white/20 p-2.5 rounded-xl">
+                            <i class="fa-solid fa-mobile-screen text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-base">मोबाईल ॲप म्हणून वापरा</h3>
+                            <p class="text-xs text-indigo-100">इंटरनेटशिवाय चालणारे ॲप होम स्क्रीनवर जोडा.</p>
+                        </div>
+                    </div>
+                    <button onclick="openInstallModal()" class="w-full bg-white text-indigo-700 font-bold py-2.5 px-4 rounded-xl text-xs shadow-sm hover:bg-indigo-50 transition">
+                        होम स्क्रीनवर कसे जोडावे? (मार्गदर्शक)
+                    </button>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-database text-slate-600"></i> डेटा व्यवस्थापन (Data Management)
+                    </h3>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        तुमचा सर्व डेटा तुमच्या फोनच्या ब्राउझरमध्ये सुरक्षित साठवलेला आहे. नमुना माहिती काढून स्वतःची नवीन यादी सुरू करण्यासाठी खालील बटण वापरा.
+                    </p>
+                    <div class="space-y-2 pt-1">
+                        <button onclick="confirmAction('clearSample')" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-broom"></i> नमुना माहिती काढा (Clear Sample Data)
+                        </button>
+                        <button onclick="confirmAction('resetAll')" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-trash-can"></i> सर्व डेटा कायमचा पुसून टाका (Reset All)
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Bottom Navigation Bar -->
+        <nav class="fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-white border-t border-slate-200 px-2 py-1.5 z-30 flex justify-around items-center shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+            <button onclick="switchTab('attendance')" id="nav-attendance" class="nav-btn flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-indigo-600 bg-indigo-50/80 transition w-1/4">
+                <i class="fa-solid fa-clipboard-check text-lg mb-0.5"></i>
+                <span class="text-[11px] font-bold">हजेरी घ्या</span>
+            </button>
+            <button onclick="switchTab('students')" id="nav-students" class="nav-btn flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-slate-500 hover:text-indigo-600 transition w-1/4">
+                <i class="fa-solid fa-users text-lg mb-0.5"></i>
+                <span class="text-[11px] font-semibold">विद्यार्थी</span>
+            </button>
+            <button onclick="switchTab('reports')" id="nav-reports" class="nav-btn flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-slate-500 hover:text-indigo-600 transition w-1/4">
+                <i class="fa-solid fa-chart-simple text-lg mb-0.5"></i>
+                <span class="text-[11px] font-semibold">अहवाल</span>
+            </button>
+            <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center justify-center py-1.5 px-3 rounded-xl text-slate-500 hover:text-indigo-600 transition w-1/4">
+                <i class="fa-solid fa-gear text-lg mb-0.5"></i>
+                <span class="text-[11px] font-semibold">सेटिंग्ज</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <!-- ================= CUSTOM CONFIRMATION MODAL ================= -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4 transform transition-all">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 id="confirmTitle" class="font-bold text-base text-slate-800">खात्री करा</h3>
+            </div>
+            <p id="confirmText" class="text-xs text-slate-600 leading-relaxed"></p>
+            <div class="flex gap-2.5 pt-1">
+                <button type="button" onclick="closeConfirmModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs transition">
+                    रद्द करा
+                </button>
+                <button type="button" id="confirmProceedBtn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl text-xs transition">
+                    पुढे जा
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= INSTALL GUIDE MODAL ================= -->
+    <div id="installModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-base text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-screen-button text-indigo-600"></i> होम स्क्रीनवर कसे जोडावे?
+                </h3>
+                <button type="button" onclick="closeInstallModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+                <p><strong>Android (Chrome):</strong> उजवीकडे वरील तीन ठिपक्यांवर (⋮) क्लिक करा आणि <strong>"Add to Home screen"</strong> किंवा <strong>"Install app"</strong> निवडा.</p>
+                <p><strong>iPhone (Safari):</strong> खालच्या Share बटणावर क्लिक करा आणि <strong>"Add to Home Screen"</strong> निवडा.</p>
+            </div>
+            <button type="button" onclick="closeInstallModal()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-xs transition">
+                समजले
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= FINGERPRINT SCAN MODAL ================= -->
+    <div id="fingerprintModal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+            <div class="flex items-center justify-between">
+                <span id="fpModalDirectionBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700">
+                    इन (IN) स्कॅन
+                </span>
+                <button type="button" onclick="closeFingerprintModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="text-left">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">विद्यार्थी निवडा (Select Student for Scan)</label>
+                <select id="fpModalStudentSelect" onchange="updateFingerprintModalPreview()"
+                    class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </select>
+            </div>
+
+            <div class="py-2 flex flex-col items-center justify-center">
+                <div class="relative w-28 h-28 flex items-center justify-center">
+                    <div id="fpPulseRing" class="absolute inset-0 rounded-full bg-indigo-500/25"></div>
+                    <button type="button" id="fpSensorButton" onclick="executeFingerprintScan()"
+                        class="relative z-10 w-24 h-24 rounded-full bg-gradient-to-br from-indigo-600 to-violet-700 text-white shadow-lg flex flex-col items-center justify-center overflow-hidden active:scale-95 transition border-4 border-indigo-100">
+                        <i class="fa-solid fa-fingerprint text-4xl"></i>
+                        <span class="text-[10px] font-bold mt-1 tracking-wide">TOUCH / दाबा</span>
+                        <div id="fpScanBeam" class="hidden absolute inset-x-1 h-1 bg-cyan-300/90 shadow-[0_0_10px_#67e8f9] scan-line"></div>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-1">
+                <div id="fpScanStatusText" class="text-xs font-bold text-slate-700">
+                    फिंगरप्रिंट सेन्सरवर बोट ठेवा किंवा 'TOUCH' दाबा
+                </div>
+                <div id="fpScanDetailText" class="text-[11px] text-slate-500 font-mono">
+                    FP ID: -- • वेळ: --
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button type="button" onclick="toggleScanDirectionInsideModal()"
+                    class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs transition">
+                    <i class="fa-solid fa-repeat mr-1"></i> IN / OUT बदला
+                </button>
+                <button type="button" id="fpConfirmScanBtn" onclick="executeFingerprintScan()"
+                    class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm transition">
+                    स्कॅन व नोंद करा
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden textarea for clipboard copy -->
+    <textarea id="clipboardHelper" class="fixed -top-96 left-0 opacity-0 pointer-events-none"></textarea>
+
+    <!-- ================= APPLICATION LOGIC ================= -->
+    <script>
+        const STORAGE_KEYS = {
+            STUDENTS: 'hajeri_app_students_v1',
+            ATTENDANCE: 'hajeri_app_records_v1',
+            SETTINGS: 'hajeri_app_settings_v1',
+            TIMELOGS: 'hajeri_app_inout_logs_v1'
+        };
+
+        const SAMPLE_STUDENTS = [
+            { id: 's1', roll: '1', name: 'आरव राजेश पाटील', mobile: '9823011223', batch: 'इयत्ता १० वी - अ', fpId: 'FP-001', isSample: true },
+            { id: 's2', roll: '2', name: 'अनन्या संदीप देशमुख', mobile: '9823044556', batch: 'इयत्ता १० वी - अ', fpId: 'FP-002', isSample: true },
+            { id: 's3', roll: '3', name: 'वेदांत सुनील कुलकर्णी', mobile: '9823077889', batch: 'इयत्ता १० वी - अ', fpId: 'FP-003', isSample: true },
+            { id: 's4', roll: '4', name: 'सई महेश जोशी', mobile: '9823099001', batch: 'इयत्ता १० वी - अ', fpId: 'FP-004', isSample: true },
+            { id: 's5', roll: '5', name: 'ओमकार प्रकाश शिंदे', mobile: '9823022334', batch: 'इयत्ता १० वी - अ', fpId: 'FP-005', isSample: true },
+            { id: 's6', roll: '6', name: 'श्रावणी विजय जाधव', mobile: '9823055667', batch: 'इयत्ता १० वी - अ', fpId: 'FP-006', isSample: true }
+        ];
+
+        let students = [];
+        let attendanceRecords = {};
+        let inOutLogs = {};
+        let currentDayDraft = {};
+        let appSettings = { orgName: 'माझा वर्ग / संस्था', lateAfter: '09:15', earlyOutBefore: '14:00' };
+        let attendanceMode = 'fingerprint';
+        let scanDirection = 'IN';
+        let isScanningBiometric = false;
+
+        window.onload = function() {
+            loadDataFromStorage();
+            const today = getTodayDateString();
+            document.getElementById('attendanceDate').value = today;
+            document.getElementById('reportDate').value = today;
+            document.getElementById('orgNameInput').value = appSettings.orgName || '';
+            document.getElementById('lateThresholdInput').value = appSettings.lateAfter || '09:15';
+            document.getElementById('earlyOutThresholdInput').value = appSettings.earlyOutBefore || '14:00';
+
+            setAttendanceMode(attendanceMode);
+            setScanDirection(scanDirection);
+            loadAttendanceForDate();
+            renderStudentList();
+            renderReports();
+        };
+
+        function getTodayDateString() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function loadDataFromStorage() {
+            try {
+                const storedStudents = localStorage.getItem(STORAGE_KEYS.STUDENTS);
+                const storedAttendance = localStorage.getItem(STORAGE_KEYS.ATTENDANCE);
+                const storedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+                const storedLogs = localStorage.getItem(STORAGE_KEYS.TIMELOGS);
+
+                if (storedStudents === null) {
+                    students = [...SAMPLE_STUDENTS];
+                    saveStudentsToStorage();
+                } else {
+                    students = JSON.parse(storedStudents).map((s, idx) => ({
+                        ...s,
+                        fpId: s.fpId || `FP-${String(idx + 1).padStart(3, '0')}`
+                    }));
+                }
+
+                if (storedAttendance) attendanceRecords = JSON.parse(storedAttendance);
+                if (storedLogs) inOutLogs = JSON.parse(storedLogs);
+                if (storedSettings) appSettings = { ...appSettings, ...JSON.parse(storedSettings) };
+            } catch (error) {
+                console.error("Storage load error:", error);
+                showToast("डेटा लोड करताना त्रुटी आली.", "error");
+            }
+        }
+
+        function saveStudentsToStorage() {
+            localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(students));
+        }
+
+        function saveAttendanceToStorage() {
+            localStorage.setItem(STORAGE_KEYS.ATTENDANCE, JSON.stringify(attendanceRecords));
+            localStorage.setItem(STORAGE_KEYS.TIMELOGS, JSON.stringify(inOutLogs));
+        }
+
+        function getCurrentTimeDetails() {
+            const now = new Date();
+            const hh24 = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const time24 = `${hh24}:${mm}`;
+            const formatted12 = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+            return { time24, formatted12 };
+        }
+
+        function setAttendanceMode(mode) {
+            attendanceMode = mode;
+            const fpBtn = document.getElementById('modeBtnFingerprint');
+            const manBtn = document.getElementById('modeBtnManual');
+            const fpConsole = document.getElementById('fingerprintConsole');
+
+            if (mode === 'fingerprint') {
+                fpBtn.className = "py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-indigo-600 text-white shadow-xs";
+                manBtn.className = "py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-indigo-700";
+                fpConsole.classList.remove('hidden');
+            } else {
+                manBtn.className = "py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 bg-indigo-600 text-white shadow-xs";
+                fpBtn.className = "py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-600 hover:text-indigo-700";
+                fpConsole.classList.add('hidden');
+            }
+            renderAttendanceList();
+        }
+
+        function setScanDirection(dir) {
+            scanDirection = dir;
+            const btnIN = document.getElementById('dirBtnIN');
+            const btnOUT = document.getElementById('dirBtnOUT');
+            const label = document.getElementById('bioDirectionLabel');
+            const badge = document.getElementById('fpModalDirectionBadge');
+
+            if (dir === 'IN') {
+                btnIN.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-500 text-white shadow-xs";
+                btnOUT.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-200 hover:bg-white/10";
+                label.innerText = "सध्याचा मोड: इन (IN - आत येणे)";
+                if (badge) {
+                    badge.className = "text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700";
+                    badge.innerText = "इन (IN) फिंगरप्रिंट स्कॅन";
+                }
+            } else {
+                btnOUT.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-sky-500 text-white shadow-xs";
+                btnIN.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-200 hover:bg-white/10";
+                label.innerText = "सध्याचा मोड: आऊट (OUT - बाहेर जाणे)";
+                if (badge) {
+                    badge.className = "text-xs font-bold px-3 py-1 rounded-full bg-sky-100 text-sky-700";
+                    badge.innerText = "आऊट (OUT) फिंगरप्रिंट स्कॅन";
+                }
+            }
+        }
+
+        function toggleScanDirectionInsideModal() {
+            setScanDirection(scanDirection === 'IN' ? 'OUT' : 'IN');
+            updateFingerprintModalPreview();
+        }
+
+        function triggerFingerprintScan(preselectedStudentId = null, forcedDirection = null) {
+            if (students.length === 0) {
+                showToast("कृपया प्रथम विद्यार्थी यादीत नावे जोडा.", "error");
+                return;
+            }
+            if (forcedDirection === 'IN' || forcedDirection === 'OUT') {
+                setScanDirection(forcedDirection);
+            }
+
+            let targetId = preselectedStudentId;
+            if (!targetId) {
+                const lookup = (document.getElementById('bioLookupInput')?.value || '').trim().toLowerCase();
+                if (lookup) {
+                    const matched = students.find(s =>
+                        s.roll.toLowerCase() === lookup ||
+                        s.name.toLowerCase().includes(lookup) ||
+                        (s.fpId && s.fpId.toLowerCase() === lookup)
+                    );
+                    if (matched) targetId = matched.id;
+                }
+            }
+
+            const selectEl = document.getElementById('fpModalStudentSelect');
+            selectEl.innerHTML = '';
+            const sorted = [...students].sort((a, b) =>
+                a.roll.localeCompare(b.roll, undefined, { numeric: true, sensitivity: 'base' })
+            );
+            sorted.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.id;
+                opt.textContent = `${s.roll}. ${s.name} (${s.fpId || 'FP'})`;
+                selectEl.appendChild(opt);
+            });
+
+            if (targetId) selectEl.value = targetId;
+
+            document.getElementById('fpScanStatusText').innerText = "फिंगरप्रिंट सेन्सरवर बोट ठेवा किंवा 'TOUCH' दाबा";
+            document.getElementById('fingerprintModal').classList.remove('hidden');
+            updateFingerprintModalPreview();
+        }
+
+        function updateFingerprintModalPreview() {
+            const stuId = document.getElementById('fpModalStudentSelect').value;
+            const student = students.find(s => s.id === stuId);
+            const selectedDate = document.getElementById('attendanceDate').value;
+            const dayLog = (inOutLogs[selectedDate] && inOutLogs[selectedDate][stuId]) || {};
+            const { formatted12 } = getCurrentTimeDetails();
+
+            if (student) {
+                const existingInfo = scanDirection === 'IN'
+                    ? (dayLog.inTime ? ` • आधीची IN: ${dayLog.inTime}` : '')
+                    : (dayLog.outTime ? ` • आधीची OUT: ${dayLog.outTime}` : '');
+                document.getElementById('fpScanDetailText').innerText =
+                    `FP ID: ${student.fpId || 'FP-AUTO'} • वेळ: ${formatted12}${existingInfo}`;
+            }
+        }
+
+        function closeFingerprintModal() {
+            isScanningBiometric = false;
+            document.getElementById('fpScanBeam').classList.add('hidden');
+            document.getElementById('fpPulseRing').classList.remove('pulse-ring');
+            document.getElementById('fingerprintModal').classList.add('hidden');
+        }
+
+        async function executeFingerprintScan() {
+            if (isScanningBiometric) return;
+            const stuId = document.getElementById('fpModalStudentSelect').value;
+            const student = students.find(s => s.id === stuId);
+            if (!student) return;
+
+            isScanningBiometric = true;
+            const beam = document.getElementById('fpScanBeam');
+            const ring = document.getElementById('fpPulseRing');
+            const statusText = document.getElementById('fpScanStatusText');
+
+            beam.classList.remove('hidden');
+            ring.classList.add('pulse-ring');
+            statusText.innerText = `${student.name} यांचा फिंगरप्रिंट स्कॅन होत आहे...`;
+
+            if (navigator.vibrate) {
+                try { navigator.vibrate(35); } catch (e) {}
+            }
+
+            try {
+                if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+                    await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+                }
+            } catch (err) {}
+
+            setTimeout(() => {
+                const selectedDate = document.getElementById('attendanceDate').value || getTodayDateString();
+                if (!inOutLogs[selectedDate]) inOutLogs[selectedDate] = {};
+                if (!attendanceRecords[selectedDate]) attendanceRecords[selectedDate] = {};
+
+                const existing = inOutLogs[selectedDate][student.id] || {};
+                const { time24, formatted12 } = getCurrentTimeDetails();
+
+                const updatedLog = {
+                    inTime: existing.inTime || null,
+                    outTime: existing.outTime || null,
+                    inTime24: existing.inTime24 || null,
+                    outTime24: existing.outTime24 || null,
+                    lastDirection: scanDirection,
+                    method: 'Fingerprint',
+                    fpId: student.fpId || 'FP-AUTO'
+                };
+
+                if (scanDirection === 'IN') {
+                    updatedLog.inTime = formatted12;
+                    updatedLog.inTime24 = time24;
+                    const isLate = time24 > (appSettings.lateAfter || '09:15');
+                    currentDayDraft[student.id] = isLate ? 'L' : 'P';
+                } else {
+                    updatedLog.outTime = formatted12;
+                    updatedLog.outTime24 = time24;
+                    if (!updatedLog.inTime) {
+                        updatedLog.inTime = formatted12;
+                        updatedLog.inTime24 = time24;
+                    }
+                    if (!currentDayDraft[student.id] || currentDayDraft[student.id] === 'A') {
+                        currentDayDraft[student.id] = 'P';
+                    }
+                }
+
+                inOutLogs[selectedDate][student.id] = updatedLog;
+                attendanceRecords[selectedDate][student.id] = currentDayDraft[student.id];
+                saveAttendanceToStorage();
+
+                isScanningBiometric = false;
+                beam.classList.add('hidden');
+                ring.classList.remove('pulse-ring');
+
+                if (navigator.vibrate) {
+                    try { navigator.vibrate([40, 30, 40]); } catch (e) {}
+                }
+
+                const dirMarathi = scanDirection === 'IN' ? 'इन (IN)' : 'आऊट (OUT)';
+                statusText.innerText = `यशस्वी! ${student.name} - ${dirMarathi} नोंद (${formatted12})`;
+                updateFingerprintModalPreview();
+                renderAttendanceList();
+                renderReports();
+                showToast(`${student.name}: ${dirMarathi} वेळ ${formatted12} नोंदवली गेली!`, "success");
+            }, 650);
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-indigo-600', 'bg-indigo-50/80');
+                btn.classList.add('text-slate-500');
+            });
+
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.remove('text-slate-500');
+            activeBtn.classList.add('text-indigo-600', 'bg-indigo-50/80');
+
+            if (tabName === 'attendance') loadAttendanceForDate();
+            if (tabName === 'students') renderStudentList();
+            if (tabName === 'reports') renderReports();
+        }
+
+        function loadAttendanceForDate() {
+            const selectedDate = document.getElementById('attendanceDate').value;
+            const savedForDate = attendanceRecords[selectedDate] || {};
+            currentDayDraft = {};
+            students.forEach(student => {
+                currentDayDraft[student.id] = savedForDate[student.id] || 'P';
+            });
+            renderAttendanceList();
+        }
+
+        function renderAttendanceList() {
+            const container = document.getElementById('attendanceListContainer');
+            const bottomSave = document.getElementById('bottomSaveWrapper');
+            const selectedDate = document.getElementById('attendanceDate').value;
+            const dayLogs = inOutLogs[selectedDate] || {};
+            container.innerHTML = '';
+
+            let insideCount = 0;
+            let exitedCount = 0;
+            students.forEach(s => {
+                const log = dayLogs[s.id];
+                if (log && log.lastDirection === 'IN') insideCount++;
+                else if (log && log.lastDirection === 'OUT') exitedCount++;
+            });
+            const insideEl = document.getElementById('bioInsideCount');
+            const exitedEl = document.getElementById('bioExitedCount');
+            if (insideEl) insideEl.innerText = insideCount;
+            if (exitedEl) exitedEl.innerText = exitedCount;
+
+            if (students.length === 0) {
+                bottomSave.classList.add('hidden');
+                container.innerHTML = `
+                    <div class="bg-white p-8 rounded-2xl text-center border border-dashed border-slate-300 space-y-3">
+                        <div class="bg-indigo-50 w-14 h-14 rounded-full flex items-center justify-center mx-auto text-indigo-600">
+                            <i class="fa-solid fa-user-plus text-2xl"></i>
+                        </div>
+                        <h3 class="font-bold text-slate-800">विद्यार्थी यादी रिकामी आहे</h3>
+                        <p class="text-xs text-slate-500">हजेरी घेण्यासाठी प्रथम 'विद्यार्थी' टॅबमध्ये जाऊन नावे जोडा.</p>
+                        <button onclick="switchTab('students')" class="bg-indigo-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl">
+                            विद्यार्थी जोडा
+                        </button>
+                    </div>
+                `;
+                updateAttendanceCounters();
+                return;
+            }
+
+            bottomSave.classList.remove('hidden');
+
+            const sortedStudents = [...students].sort((a, b) =>
+                a.roll.localeCompare(b.roll, undefined, { numeric: true, sensitivity: 'base' })
+            );
+
+            sortedStudents.forEach(student => {
+                const status = currentDayDraft[student.id] || 'P';
+                const log = dayLogs[student.id] || {};
+                const presenceBadge = log.lastDirection === 'IN'
+                    ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">IN ${log.inTime || ''}</span>`
+                    : (log.lastDirection === 'OUT'
+                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">OUT ${log.outTime || ''}</span>`
+                        : `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">${student.fpId || 'FP'}</span>`);
+
+                const card = document.createElement('div');
+                card.className = "bg-white p-3.5 rounded-2xl shadow-xs border border-slate-200/80 flex items-center justify-between gap-2 transition";
+
+                const rightControls = attendanceMode === 'fingerprint'
+                    ? `
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="triggerFingerprintScan('${student.id}', 'IN')"
+                                class="px-2.5 h-10 rounded-xl font-bold text-[11px] transition flex flex-col items-center justify-center border ${log.inTime ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">
+                                <span><i class="fa-solid fa-fingerprint mr-0.5"></i>IN</span>
+                                <span class="text-[9px] font-normal leading-none mt-0.5">${log.inTime || 'स्कॅन'}</span>
+                            </button>
+                            <button type="button" onclick="triggerFingerprintScan('${student.id}', 'OUT')"
+                                class="px-2.5 h-10 rounded-xl font-bold text-[11px] transition flex flex-col items-center justify-center border ${log.outTime ? 'bg-sky-600 text-white border-sky-600' : 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'}">
+                                <span><i class="fa-solid fa-fingerprint mr-0.5"></i>OUT</span>
+                                <span class="text-[9px] font-normal leading-none mt-0.5">${log.outTime || 'स्कॅन'}</span>
+                            </button>
+                        </div>
+                    `
+                    : `
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="setStudentStatus('${student.id}', 'P')"
+                                class="w-11 h-11 rounded-xl font-bold text-sm transition flex flex-col items-center justify-center border ${status === 'P' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm scale-105' : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-emerald-50'}">
+                                <span>P</span>
+                                <span class="text-[9px] font-normal leading-none mt-0.5">उप</span>
+                            </button>
+                            <button onclick="setStudentStatus('${student.id}', 'A')"
+                                class="w-11 h-11 rounded-xl font-bold text-sm transition flex flex-col items-center justify-center border ${status === 'A' ? 'bg-rose-600 text-white border-rose-600 shadow-sm scale-105' : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-rose-50'}">
+                                <span>A</span>
+                                <span class="text-[9px] font-normal leading-none mt-0.5">अनु</span>
+                            </button>
+                            <button onclick="setStudentStatus('${student.id}', 'L')"
+                                class="w-11 h-11 rounded-xl font-bold text-sm transition flex flex-col items-center justify-center border ${status === 'L' ? 'bg-amber-500 text-white border-amber-500 shadow-sm scale-105' : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-amber-50'}">
+                                <span>L</span>
+                                <span class="text-[9px] font-normal leading-none mt-0.5">उशिरा</span>
+                            </button>
+                        </div>
+                    `;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0 border border-indigo-100">
+                            ${escapeHTML(student.roll)}
+                        </div>
+                        <div class="truncate">
+                            <div class="font-bold text-slate-800 text-sm truncate flex items-center gap-1.5">
+                                <span>${escapeHTML(student.name)}</span>
+                                ${presenceBadge}
+                            </div>
+                            <div class="text-[11px] text-slate-400 truncate">
+                                इन: ${escapeHTML(log.inTime || '--:--')} • आऊट: ${escapeHTML(log.outTime || '--:--')}
+                            </div>
+                        </div>
+                    </div>
+                    ${rightControls}
+                `;
+                container.appendChild(card);
+            });
+
+            updateAttendanceCounters();
+        }
+
+        function setStudentStatus(studentId, status) {
+            currentDayDraft[studentId] = status;
+            renderAttendanceList();
+        }
+
+        function markAll(status) {
+            if (students.length === 0) return;
+            students.forEach(s => {
+                currentDayDraft[s.id] = status;
+            });
+            renderAttendanceList();
+            showToast("सर्व विद्यार्थी 'उपस्थित (P)' केले आहेत.", "info");
+        }
+
+        function updateAttendanceCounters() {
+            let total = students.length;
+            let p = 0, a = 0, l = 0;
+
+            students.forEach(s => {
+                const st = currentDayDraft[s.id];
+                if (st === 'P') p++;
+                else if (st === 'A') a++;
+                else if (st === 'L') l++;
+            });
+
+            document.getElementById('countTotal').innerText = total;
+            document.getElementById('countPresent').innerText = p;
+            document.getElementById('countAbsent').innerText = a;
+            document.getElementById('countLate').innerText = l;
+        }
+
+        function saveAttendance() {
+            if (students.length === 0) {
+                showToast("कृपया आधी विद्यार्थी यादीत नावे जोडा.", "error");
+                return;
+            }
+            const selectedDate = document.getElementById('attendanceDate').value;
+            if (!selectedDate) {
+                showToast("कृपया दिनांक निवडा.", "error");
+                return;
+            }
+
+            attendanceRecords[selectedDate] = { ...currentDayDraft };
+            saveAttendanceToStorage();
+            document.getElementById('reportDate').value = selectedDate;
+            showToast(`${formatDateMarathi(selectedDate)} ची हजेरी यशस्वीरित्या सेव्ह झाली!`, "success");
+        }
+
+        function enrollFingerprintKey() {
+            const rollVal = document.getElementById('studentRoll').value.trim();
+            const existingFp = document.getElementById('studentFingerprintId').value.trim();
+            if (existingFp) {
+                showToast(`फिंगरप्रिंट की तयार आहे: ${existingFp}`, "info");
+                return;
+            }
+            const suffix = rollVal ? rollVal.replace(/\s+/g, '') : String(students.length + 1).padStart(3, '0');
+            const generatedKey = `FP-${suffix}-${Math.floor(100 + Math.random() * 900)}`;
+            document.getElementById('studentFingerprintId').value = generatedKey;
+            showToast(`नवीन फिंगरप्रिंट की जोडली: ${generatedKey}`, "success");
+        }
+
+        function saveStudent() {
+            const editId = document.getElementById('editStudentId').value;
+            const roll = document.getElementById('studentRoll').value.trim();
+            const name = document.getElementById('studentName').value.trim();
+            const mobile = document.getElementById('studentMobile').value.trim();
+            const batch = document.getElementById('studentBatch').value.trim();
+            let fpId = document.getElementById('studentFingerprintId').value.trim();
+
+            if (!roll || !name) {
+                showToast("कृपया हजेरी क्रमांक आणि नाव दोन्ही भरा.", "error");
+                return;
+            }
+
+            if (!fpId) {
+                fpId = `FP-${roll.replace(/\s+/g, '')}-${String(students.length + 1).padStart(2, '0')}`;
+            }
+
+            if (editId) {
+                const index = students.findIndex(s => s.id === editId);
+                if (index !== -1) {
+                    students[index] = { ...students[index], roll, name, mobile, batch, fpId, isSample: false };
+                    showToast("विद्यार्थ्याची माहिती अपडेट केली.", "success");
+                }
+            } else {
+                const newStudent = {
+                    id: 'stu_' + Date.now(),
+                    roll,
+                    name,
+                    mobile,
+                    batch,
+                    fpId,
+                    isSample: false
+                };
+                students.push(newStudent);
+                currentDayDraft[newStudent.id] = 'P';
+                showToast("नवीन विद्यार्थी यादीत जोडला गेला!", "success");
+            }
+
+            saveStudentsToStorage();
+            resetStudentForm();
+            renderStudentList();
+        }
+
+        function editStudent(id) {
+            const student = students.find(s => s.id === id);
+            if (!student) return;
+
+            document.getElementById('editStudentId').value = student.id;
+            document.getElementById('studentRoll').value = student.roll;
+            document.getElementById('studentName').value = student.name;
+            document.getElementById('studentMobile').value = student.mobile || '';
+            document.getElementById('studentBatch').value = student.batch || '';
+            document.getElementById('studentFingerprintId').value = student.fpId || '';
+
+            document.getElementById('studentFormTitle').innerHTML = `<i class="fa-solid fa-user-pen text-amber-600"></i> माहिती बदला (Edit)`;
+            document.getElementById('saveStudentBtn').innerHTML = `<i class="fa-solid fa-check mr-1"></i> बदल सेव्ह करा`;
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetStudentForm() {
+            document.getElementById('editStudentId').value = '';
+            document.getElementById('studentRoll').value = '';
+            document.getElementById('studentName').value = '';
+            document.getElementById('studentMobile').value = '';
+            document.getElementById('studentBatch').value = '';
+            document.getElementById('studentFingerprintId').value = '';
+
+            document.getElementById('studentFormTitle').innerHTML = `<i class="fa-solid fa-user-plus text-indigo-600"></i> नवीन विद्यार्थी जोडा`;
+            document.getElementById('saveStudentBtn').innerHTML = `<i class="fa-solid fa-plus mr-1"></i> यादीत जोडा (Add)`;
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+        }
+
+        let pendingDeleteStudentId = null;
+        function promptDeleteStudent(id) {
+            const student = students.find(s => s.id === id);
+            if (!student) return;
+            pendingDeleteStudentId = id;
+
+            document.getElementById('confirmTitle').innerText = "विद्यार्थी काढून टाका?";
+            document.getElementById('confirmText').innerText = `तुम्हाला "${student.name}" (क्र. ${student.roll}) यांना यादीतून काढून टाकायचे आहे का?`;
+
+            const proceedBtn = document.getElementById('confirmProceedBtn');
+            proceedBtn.onclick = function() {
+                students = students.filter(s => s.id !== pendingDeleteStudentId);
+                delete currentDayDraft[pendingDeleteStudentId];
+                saveStudentsToStorage();
+                renderStudentList();
+                closeConfirmModal();
+                showToast("विद्यार्थी यादीतून काढला गेला.", "info");
+            };
+
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function renderStudentList() {
+            const query = document.getElementById('searchStudent').value.toLowerCase().trim();
+            const container = document.getElementById('studentsDirectoryList');
+            document.getElementById('totalStudentsBadge').innerText = `एकूण: ${students.length}`;
+            container.innerHTML = '';
+
+            const filtered = students
+                .filter(s => s.name.toLowerCase().includes(query) || s.roll.toLowerCase().includes(query))
+                .sort((a, b) => a.roll.localeCompare(b.roll, undefined, { numeric: true, sensitivity: 'base' }));
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white p-6 rounded-2xl text-center border border-slate-200 text-slate-500 text-sm">
+                        कोणताही विद्यार्थी आढळला नाही.
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(student => {
+                const item = document.createElement('div');
+                item.className = "bg-white p-3.5 rounded-2xl shadow-xs border border-slate-200/80 flex items-center justify-between gap-3";
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center shrink-0">
+                            ${escapeHTML(student.roll)}
+                        </div>
+                        <div class="truncate">
+                            <div class="font-bold text-slate-800 text-sm truncate flex items-center gap-1.5">
+                                ${escapeHTML(student.name)}
+                                ${student.isSample ? '<span class="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-medium">नमुना</span>' : ''}
+                            </div>
+                            <div class="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
+                                <span class="font-mono text-[11px] bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded"><i class="fa-solid fa-fingerprint text-[10px]"></i> ${escapeHTML(student.fpId || 'FP')}</span>
+                                ${student.batch ? `<span><i class="fa-solid fa-layer-group text-[10px]"></i> ${escapeHTML(student.batch)}</span>` : ''}
+                                ${student.mobile ? `<span><i class="fa-solid fa-phone text-[10px]"></i> ${escapeHTML(student.mobile)}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="switchTab('attendance'); triggerFingerprintScan('${student.id}', 'IN');" class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 flex items-center justify-center transition" title="फिंगरप्रिंट स्कॅन चाचणी">
+                            <i class="fa-solid fa-fingerprint text-xs"></i>
+                        </button>
+                        <button onclick="editStudent('${student.id}')" class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 hover:bg-indigo-100 flex items-center justify-center transition" title="बदला">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button onclick="promptDeleteStudent('${student.id}')" class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition" title="काढा">
+                            <i class="fa-solid fa-trash text-xs"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function computeDurationLabel(in24, out24) {
+            if (!in24 || !out24) return '--';
+            const [ih, im] = in24.split(':').map(Number);
+            const [oh, om] = out24.split(':').map(Number);
+            const diffMins = (oh * 60 + om) - (ih * 60 + im);
+            if (diffMins <= 0) return '--';
+            const hrs = Math.floor(diffMins / 60);
+            const mins = diffMins % 60;
+            return `${hrs} ता ${mins} मि`;
+        }
+
+        function renderReports() {
+            const reportDate = document.getElementById('reportDate').value;
+            const dayRecord = attendanceRecords[reportDate];
+            const dayLogs = inOutLogs[reportDate] || {};
+
+            let p = 0, a = 0, l = 0;
+            const total = students.length;
+
+            if (dayRecord && total > 0) {
+                students.forEach(s => {
+                    const st = dayRecord[s.id];
+                    if (st === 'P') p++;
+                    else if (st === 'A') a++;
+                    else if (st === 'L') l++;
+                });
+            }
+
+            const effectivePresent = p + l;
+            const percentage = (dayRecord && total > 0) ? Math.round((effectivePresent / total) * 100) : 0;
+
+            document.getElementById('repPresent').innerText = dayRecord ? p : '-';
+            document.getElementById('repAbsent').innerText = dayRecord ? a : '-';
+            document.getElementById('repLate').innerText = dayRecord ? l : '-';
+            document.getElementById('reportPercentage').innerText = dayRecord ? `${percentage}%` : 'नोंद नाही';
+            document.getElementById('reportProgressBar').style.width = `${percentage}%`;
+
+            const logContainer = document.getElementById('dailyInOutLogContainer');
+            if (logContainer) {
+                logContainer.innerHTML = '';
+                const sortedForLog = [...students].sort((a, b) =>
+                    a.roll.localeCompare(b.roll, undefined, { numeric: true, sensitivity: 'base' })
+                );
+
+                if (sortedForLog.length > 0) {
+                    const headerRow = document.createElement('div');
+                    headerRow.className = "flex items-center justify-between text-[11px] font-bold text-slate-500 px-2 pt-1";
+                    headerRow.innerHTML = `<span>विद्यार्थी (IN / OUT वेळ)</span><span>कालावधी</span>`;
+                    logContainer.appendChild(headerRow);
+
+                    sortedForLog.forEach(stu => {
+                        const lg = dayLogs[stu.id] || {};
+                        const st = (dayRecord && dayRecord[stu.id]) || (lg.inTime ? 'P' : 'A');
+                        const dur = computeDurationLabel(lg.inTime24, lg.outTime24);
+                        const stTag = st === 'A'
+                            ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">A</span>`
+                            : (st === 'L'
+                                ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">L</span>`
+                                : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">P</span>`);
+
+                        const row = document.createElement('div');
+                        row.className = "bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs";
+                        row.innerHTML = `
+                            <div class="min-w-0">
+                                <div class="font-semibold text-slate-800 truncate flex items-center gap-1.5">
+                                    <span>${escapeHTML(stu.roll)}. ${escapeHTML(stu.name)}</span>
+                                    ${stTag}
+                                </div>
+                                <div class="text-[11px] text-slate-500 font-mono">
+                                    IN: ${escapeHTML(lg.inTime || '--:--')} | OUT: ${escapeHTML(lg.outTime || '--:--')}
+                                </div>
+                            </div>
+                            <span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg shrink-0">${dur}</span>
+                        `;
+                        logContainer.appendChild(row);
+                    });
+                }
+            }
+
+            const recordedDates = Object.keys(attendanceRecords);
+            document.getElementById('totalDaysRecorded').innerText = `एकूण नोंदी: ${recordedDates.length} दिवस`;
+
+            const analyticsContainer = document.getElementById('studentAnalyticsList');
+            analyticsContainer.innerHTML = '';
+
+            if (students.length === 0) {
+                analyticsContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">विद्यार्थी माहिती उपलब्ध नाही.</p>`;
+                return;
+            }
+
+            const sortedStudents = [...students].sort((a, b) =>
+                a.roll.localeCompare(b.roll, undefined, { numeric: true, sensitivity: 'base' })
+            );
+
+            sortedStudents.forEach(student => {
+                let presentDays = 0;
+                let totalMarkedDays = 0;
+
+                recordedDates.forEach(date => {
+                    const status = attendanceRecords[date][student.id];
+                    if (status) {
+                        totalMarkedDays++;
+                        if (status === 'P' || status === 'L') presentDays++;
+                    }
+                });
+
+                const stuPercent = totalMarkedDays > 0 ? Math.round((presentDays / totalMarkedDays) * 100) : 0;
+                const badgeColor = stuPercent >= 75 ? 'text-emerald-600 bg-emerald-50' : (stuPercent >= 50 ? 'text-amber-600 bg-amber-50' : 'text-rose-600 bg-rose-50');
+
+                const row = document.createElement('div');
+                row.className = "flex items-center justify-between py-2 border-b border-slate-100 last:border-0";
+                row.innerHTML = `
+                    <div class="min-w-0 pr-2">
+                        <div class="text-sm font-semibold text-slate-800 truncate">
+                            <span class="text-slate-400 font-normal mr-1">${escapeHTML(student.roll)}.</span>${escapeHTML(student.name)}
+                        </div>
+                        <div class="text-[11px] text-slate-400">उपस्थित: ${presentDays} / ${totalMarkedDays} दिवस</div>
+                    </div>
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-lg ${badgeColor} shrink-0">
+                        ${totalMarkedDays > 0 ? stuPercent + '%' : 'N/A'}
+                    </span>
+                `;
+                analyticsContainer.appendChild(row);
+            });
+        }
+
+        function copyWhatsAppReport() {
+            const reportDate = document.getElementById('reportDate').value;
+            const dayRecord = attendanceRecords[reportDate];
+            const dayLogs = inOutLogs[reportDate] || {};
+
+            if (!dayRecord && Object.keys(dayLogs).length === 0) {
+                showToast("या तारखेची हजेरी अद्याप सेव्ह केलेली नाही.", "error");
+                return;
+            }
+
+            let pList = [], aList = [], lList = [];
+            students.forEach(s => {
+                const lg = dayLogs[s.id] || {};
+                const st = (dayRecord && dayRecord[s.id]) || (lg.inTime ? 'P' : 'A');
+                const timeInfo = (lg.inTime || lg.outTime)
+                    ? ` [IN: ${lg.inTime || '--:--'} | OUT: ${lg.outTime || '--:--'}]`
+                    : '';
+                const label = `${s.roll}. ${s.name}${timeInfo}`;
+                if (st === 'P') pList.push(label);
+                else if (st === 'A') aList.push(label);
+                else if (st === 'L') lList.push(label);
+            });
+
+            const total = students.length;
+            const percent = total > 0 ? Math.round(((pList.length + lList.length) / total) * 100) : 0;
+
+            let msg = `📋 *दैनिक हजेरी अहवाल (Fingerprint IN/OUT)*\n`;
+            msg += `🏫 *संस्था/वर्ग:* ${appSettings.orgName || 'माझा वर्ग'}\n`;
+            msg += `📅 *दिनांक:* ${formatDateMarathi(reportDate)}\n`;
+            msg += `----------------------------------\n`;
+            msg += `👥 *एकूण विद्यार्थी:* ${total}\n`;
+            msg += `✅ *उपस्थित (P):* ${pList.length}\n`;
+            msg += `❌ *अनुपस्थित (A):* ${aList.length}\n`;
+            if (lList.length > 0) msg += `⏰ *उशिरा (L):* ${lList.length}\n`;
+            msg += `📊 *उपस्थिती प्रमाण:* ${percent}%\n`;
+            msg += `----------------------------------\n`;
+
+            if (pList.length > 0 || lList.length > 0) {
+                msg += `\n🕒 *इन / आऊट वेळा (IN / OUT Log):*\n`;
+                [...pList, ...lList].forEach(item => { msg += `• ${item}\n`; });
+            }
+
+            if (aList.length > 0) {
+                msg += `\n❌ *अनुपस्थित विद्यार्थ्यांची नावे:*\n`;
+                aList.forEach(item => { msg += `• ${item}\n`; });
+            } else {
+                msg += `\n🎉 *आज सर्व विद्यार्थी उपस्थित आहेत!*\n`;
+            }
+
+            const helper = document.getElementById('clipboardHelper');
+            helper.value = msg;
+            helper.select();
+            helper.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast("WhatsApp रिपोर्ट कॉपी झाला! आता ग्रुपवर Paste करा.", "success");
+            } catch (err) {
+                showToast("कॉपी करताना अडचण आली.", "error");
+            }
+        }
+
+        function exportCSV() {
+            const recordedDates = Array.from(new Set([
+                ...Object.keys(attendanceRecords),
+                ...Object.keys(inOutLogs)
+            ])).sort();
+
+            if (recordedDates.length === 0 || students.length === 0) {
+                showToast("डाउनलोड करण्यासाठी हजेरीचा डेटा उपलब्ध नाही.", "error");
+                return;
+            }
+
+            let csvContent = "\uFEFF";
+            const dateCols = [];
+            recordedDates.forEach(d => {
+                dateCols.push(`${d} Status`, `${d} IN Time`, `${d} OUT Time`);
+            });
+            const headers = ["Roll No", "Student Name", "Fingerprint ID", "Batch", "Mobile", ...dateCols, "Attendance %"];
+            csvContent += headers.join(",") + "\n";
+
+            students.forEach(s => {
+                let pCount = 0, totalDays = 0;
+                const row = [
+                    `"${s.roll}"`,
+                    `"${s.name}"`,
+                    `"${s.fpId || ''}"`,
+                    `"${s.batch || ''}"`,
+                    `"${s.mobile || ''}"`
+                ];
+
+                recordedDates.forEach(d => {
+                    const lg = (inOutLogs[d] && inOutLogs[d][s.id]) || {};
+                    const status = (attendanceRecords[d] && attendanceRecords[d][s.id]) || (lg.inTime ? 'P' : '-');
+                    row.push(status, `"${lg.inTime || ''}"`, `"${lg.outTime || ''}"`);
+                    if (status !== '-') {
+                        totalDays++;
+                        if (status === 'P' || status === 'L') pCount++;
+                    }
+                });
+
+                const pct = totalDays > 0 ? Math.round((pCount / totalDays) * 100) + "%" : "0%";
+                row.push(pct);
+                csvContent += row.join(",") + "\n";
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `Hajeri_InOut_Report_${getTodayDateString()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("CSV फाईल (IN/OUT वेळेसह) डाउनलोड झाली आहे!", "success");
+        }
+
+        function saveSettings() {
+            const orgName = document.getElementById('orgNameInput').value.trim();
+            const lateAfter = document.getElementById('lateThresholdInput').value || '09:15';
+            const earlyOutBefore = document.getElementById('earlyOutThresholdInput').value || '14:00';
+            appSettings = {
+                ...appSettings,
+                orgName: orgName || 'माझा वर्ग / संस्था',
+                lateAfter,
+                earlyOutBefore
+            };
+            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(appSettings));
+            showToast("सेटिंग्ज सेव्ह केल्या गेल्या!", "success");
+        }
+
+        function confirmAction(type) {
+            const modal = document.getElementById('confirmModal');
+            const title = document.getElementById('confirmTitle');
+            const text = document.getElementById('confirmText');
+            const proceedBtn = document.getElementById('confirmProceedBtn');
+
+            if (type === 'clearSample') {
+                title.innerText = "नमुना माहिती काढायची का?";
+                text.innerText = "सुरुवातीला दिलेली नमुना विद्यार्थ्यांची नावे काढून टाकली जातील. तुम्ही स्वतः जोडलेली नावे सुरक्षित राहतील.";
+                proceedBtn.onclick = function() {
+                    students = students.filter(s => !s.isSample);
+                    saveStudentsToStorage();
+                    loadAttendanceForDate();
+                    renderStudentList();
+                    renderReports();
+                    closeConfirmModal();
+                    showToast("नमुना माहिती काढून टाकली आहे.", "success");
+                };
+            } else if (type === 'resetAll') {
+                title.innerText = "सर्व डेटा कायमचा पुसायचा का?";
+                text.innerText = "यामुळे सर्व विद्यार्थी यादी आणि आजपर्यंतच्या सर्व हजेरी नोंदी कायमच्या पुसल्या जातील.";
+                proceedBtn.onclick = function() {
+                    students = [];
+                    attendanceRecords = {};
+                    inOutLogs = {};
+                    currentDayDraft = {};
+                    saveStudentsToStorage();
+                    saveAttendanceToStorage();
+                    loadAttendanceForDate();
+                    renderStudentList();
+                    renderReports();
+                    closeConfirmModal();
+                    showToast("सर्व डेटा यशस्वीरित्या पुसला गेला.", "info");
+                };
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        function openInstallModal() {
+            document.getElementById('installModal').classList.remove('hidden');
+        }
+
+        function closeInstallModal() {
+            document.getElementById('installModal').classList.add('hidden');
+        }
+
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMessage');
+            const iconEl = document.getElementById('toastIcon');
+
+            msgEl.innerText = message;
+
+            if (type === 'error') {
+                iconEl.className = "fa-solid fa-circle-exclamation text-rose-400 text-lg";
+            } else if (type === 'info') {
+                iconEl.className = "fa-solid fa-circle-info text-sky-400 text-lg";
+            } else {
+                iconEl.className = "fa-solid fa-circle-check text-emerald-400 text-lg";
+            }
+
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        function formatDateMarathi(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag]));
+        }
+    </script>
+</body>
+</html>
